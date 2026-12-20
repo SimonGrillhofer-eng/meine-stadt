@@ -1,0 +1,291 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Meine 3D-Stadt</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#87ceeb;font-family:Arial}
+#hud{position:absolute;top:12px;left:12px;color:white;background:#111b;padding:12px;border-radius:12px;z-index:5}
+#controls{position:absolute;bottom:20px;left:15px;z-index:5;display:grid;grid-template-columns:55px 55px 55px;gap:6px}
+button{border:0;border-radius:13px;background:#222c;color:white;font-size:25px;width:55px;height:55px}
+#zoom{position:absolute;right:15px;bottom:25px;z-index:5;display:flex;flex-direction:column;gap:8px}
+#zoom button{background:#087dce}
+#hint{position:absolute;bottom:5px;left:0;right:0;text-align:center;color:white;font-size:11px;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="hud">🏙️ MEINE STADT<br><span id="status">Bereit zum Spielen!</span></div>
+
+<div id="controls">
+<div></div><button data-key="w">▲</button><div></div>
+<button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button>
+</div>
+
+<div id="zoom">
+<button onclick="distance=Math.max(3,distance-2)">＋</button>
+<button onclick="distance=Math.min(25,distance+2)">－</button>
+</div>
+<div id="hint">Wischen zum Bewegen der Kamera · Tasten zum Laufen</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb,35,110);
+
+const camera = new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,300);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x777777,2));
+const sun=new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(30,50,20);
+sun.castShadow=true;
+scene.add(sun);
+
+// Boden
+const ground=new THREE.Mesh(
+new THREE.PlaneGeometry(200,200),
+new THREE.MeshStandardMaterial({color:0x438b45})
+);
+ground.rotation.x=-Math.PI/2;
+ground.receiveShadow=true;
+scene.add(ground);
+
+// Straßen
+function road(x,z,w,d){
+const r=new THREE.Mesh(new THREE.BoxGeometry(w,.08,d),
+new THREE.MeshStandardMaterial({color:0x333333}));
+r.position.set(x,.04,z);
+scene.add(r);
+}
+road(0,.1,200,12);
+road(0,0,12,200);
+
+for(let i=-90;i<=90;i+=5){
+for(let j=-90;j<=90;j+=5){
+if(i%10===0 && j%10===0){
+const line=new THREE.Mesh(
+new THREE.BoxGeometry(2,.03,.13),
+new THREE.MeshBasicMaterial({color:0xffffff}));
+line.position.set(i,.1,j);
+scene.add(line);
+}
+}
+}
+
+// Häuser
+const colors=[0xe7b68c,0xd4d8df,0xe5d6a5,0xc3d4df,0xb6c4a4,0xe0b6b6];
+
+for(let x=-45;x<=45;x+=15){
+for(let z=-45;z<=45;z+=15){
+if(Math.abs(x)<9 || Math.abs(z)<9)continue;
+
+const height=5+Math.random()*17;
+const width=7+Math.random()*3;
+const depth=7+Math.random()*3;
+
+const house=new THREE.Mesh(
+new THREE.BoxGeometry(width,height,depth),
+new THREE.MeshStandardMaterial({color:colors[Math.floor(Math.random()*colors.length)]})
+);
+house.position.set(x,height/2,z);
+house.castShadow=true;
+house.receiveShadow=true;
+scene.add(house);
+
+// Fenster
+for(let y=2;y<height-1;y+=3){
+for(let side=-1;side<=1;side+=2){
+const window=new THREE.Mesh(
+new THREE.BoxGeometry(1.1,1.3,.12),
+new THREE.MeshStandardMaterial({color:0x72bce8,metalness:.2,roughness:.2})
+);
+window.position.set(x+side*width*.25,y,z+depth/2+.07);
+scene.add(window);
+}
+}
+}
+}
+
+// Bäume
+for(let i=0;i<45;i++){
+const x=(Math.random()-.5)*100;
+const z=(Math.random()-.5)*100;
+if(Math.abs(x)<10 || Math.abs(z)<10)continue;
+
+const trunk=new THREE.Mesh(
+new THREE.CylinderGeometry(.2,.3,2),
+new THREE.MeshStandardMaterial({color:0x76502d}));
+trunk.position.set(x,1,z);
+scene.add(trunk);
+
+const leaves=new THREE.Mesh(
+new THREE.SphereGeometry(1.5,10,8),
+new THREE.MeshStandardMaterial({color:0x167b32}));
+leaves.position.set(x,3,z);
+scene.add(leaves);
+}
+
+// Spielfigur
+const player=new THREE.Group();
+scene.add(player);
+
+const body=new THREE.Mesh(
+new THREE.BoxGeometry(.8,1.1,.45),
+new THREE.MeshStandardMaterial({color:0x2475e9}));
+body.position.y=1.5;
+player.add(body);
+
+const head=new THREE.Mesh(
+new THREE.SphereGeometry(.38,16,16),
+new THREE.MeshStandardMaterial({color:0xffc28c}));
+head.position.y=2.3;
+player.add(head);
+
+const legs=[];
+for(let i=-1;i<=1;i+=2){
+const leg=new THREE.Mesh(
+new THREE.BoxGeometry(.3,.85,.35),
+new THREE.MeshStandardMaterial({color:0x252b38}));
+leg.position.set(i*.23,.55,0);
+player.add(leg);
+legs.push(leg);
+}
+
+const arms=[];
+for(let i=-1;i<=1;i+=2){
+const arm=new THREE.Mesh(
+new THREE.BoxGeometry(.22,.85,.25),
+new THREE.MeshStandardMaterial({color:0x2475e9}));
+arm.position.set(i*.53,1.5,0);
+player.add(arm);
+arms.push(arm);
+}
+
+player.position.set(0,0,0);
+
+// Steuerung
+const keys={};
+let distance=10;
+let moving=false;
+
+window.addEventListener('keydown',e=>{
+keys[e.key.toLowerCase()]=true;
+});
+window.addEventListener('keyup',e=>{
+keys[e.key.toLowerCase()]=false;
+});
+
+document.querySelectorAll('[data-key]').forEach(button=>{
+const key=button.dataset.key;
+button.addEventListener('pointerdown',e=>{
+e.preventDefault();keys[key]=true;
+});
+['pointerup','pointerleave','pointercancel'].forEach(event=>{
+button.addEventListener(event,()=>keys[key]=false);
+});
+});
+
+// Kamera
+let cameraAngle=0;
+let lastX=0;
+let dragging=false;
+
+renderer.domElement.addEventListener('pointerdown',e=>{
+if(e.pointerType==='touch'){
+dragging=true;
+lastX=e.clientX;
+}
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+if(dragging){
+cameraAngle-=(e.clientX-lastX)*.006;
+lastX=e.clientX;
+}
+});
+window.addEventListener('pointerup',()=>dragging=false);
+
+// Pinch Zoom
+let pinchStart=0;
+renderer.domElement.addEventListener('touchstart',e=>{
+if(e.touches.length===2){
+pinchStart=Math.hypot(
+e.touches[0].clientX-e.touches[1].clientX,
+e.touches[0].clientY-e.touches[1].clientY
+);
+}
+},{passive:true});
+
+renderer.domElement.addEventListener('touchmove',e=>{
+if(e.touches.length===2){
+const now=Math.hypot(
+e.touches[0].clientX-e.touches[1].clientX,
+e.touches[0].clientY-e.touches[1].clientY
+);
+distance=Math.max(3,Math.min(25,distance+(pinchStart-now)*.035));
+pinchStart=now;
+}
+},{passive:true});
+
+let clock=new THREE.Clock();
+
+function animate(){
+requestAnimationFrame(animate);
+const delta=Math.min(clock.getDelta(),.05);
+
+let forward=0,side=0;
+if(keys['w']||keys['arrowup'])forward=1;
+if(keys['s']||keys['arrowdown'])forward=-1;
+if(keys['a']||keys['arrowleft'])side=-1;
+if(keys['d']||keys['arrowright'])side=1;
+
+moving=forward!==0||side!==0;
+
+if(moving){
+const speed=7*delta;
+const direction=new THREE.Vector3(side,0,-forward);
+direction.applyAxisAngle(new THREE.Vector3(0,1,0),cameraAngle);
+player.position.addScaledVector(direction.normalize(),speed);
+player.rotation.y=Math.atan2(direction.x,direction.z);
+
+const t=performance.now()*.012;
+legs[0].rotation.x=Math.sin(t)*.65;
+legs[1].rotation.x=-Math.sin(t)*.65;
+arms[0].rotation.x=-Math.sin(t)*.45;
+arms[1].rotation.x=Math.sin(t)*.45;
+}else{
+legs.forEach(l=>l.rotation.x=0);
+arms.forEach(a=>a.rotation.x=0);
+}
+
+const target=new THREE.Vector3(
+player.position.x+Math.sin(cameraAngle)*distance,
+distance*.65,
+player.position.z+Math.cos(cameraAngle)*distance
+);
+camera.position.lerp(target,.12);
+camera.lookAt(player.position.x,1.3,player.position.z);
+
+document.getElementById('status').textContent=
+moving?'Du läufst durch die Stadt!':'Bereit zum Spielen!';
+
+renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener('resize',()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
